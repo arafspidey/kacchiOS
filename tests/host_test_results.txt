@@ -1,0 +1,24 @@
+PASS: stack allocation
+PASS: non-overlapping stacks and valid stack tops
+PASS: 16-byte stack alignment
+PASS: heap allocation and alignment
+PASS: heap payload read/write and isolation by non-overlap
+PASS: wrong owner, interior pointer and wrong allocation type rejected
+PASS: zero, overflow, invalid PID and out-of-memory rejected
+PASS: heap deallocation
+PASS: double free rejected before address reuse
+PASS: first-fit reuse of freed memory
+PASS: block splitting preserves free remainder
+PASS: stack deallocation
+PASS: heap cleanup leaves process stack allocated
+PASS: termination cleanup reclaims remaining owned blocks
+PASS: coalescing restores the entire free pool
+PASS: memory accounting
+Self-test failures: 0
+Pool bytes:     4194304
+Free payload:   4194272
+Used payload:   0
+Metadata bytes: 32
+Largest free:   4194272
+Free blocks:    1
+Used blocks:    0

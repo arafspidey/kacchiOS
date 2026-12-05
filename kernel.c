@@ -3,6 +3,7 @@
 #include "serial.h"
 #include "string.h"
 #include "process.h"
+#include "memory.h"
 
 #define MAX_INPUT 128
 
@@ -14,6 +15,7 @@ void kmain(void) {
     
     /* Initialize hardware */
     serial_init();
+    mem_init();
 
     int a = create_proc("A", dummy);
     if (a == 0) serial_puts("created A\n");
@@ -25,7 +27,8 @@ void kmain(void) {
     serial_puts("    kacchiOS - Minimal Baremetal OS\n");
     serial_puts("========================================\n");
     serial_puts("Hello from kacchiOS!\n");
-    serial_puts("Running null process...\n\n");
+    serial_puts("Running null process...\n");
+    serial_puts("Memory manager ready. Commands: memtest, memstat\n\n");
     
     /* Main loop - the "null process" */
     while (1) {
@@ -55,7 +58,11 @@ void kmain(void) {
         }
         
         /* Echo back the input */
-        if (pos > 0) {
+        if (strcmp(input, "memtest") == 0) {
+            mem_selftest();
+        } else if (strcmp(input, "memstat") == 0) {
+            mem_print_stats();
+        } else if (pos > 0) {
             serial_puts("You typed: ");
             serial_puts(input);
             serial_puts("\n");

@@ -4,11 +4,11 @@ LD = ld
 AS = as
 
 CFLAGS = -m32 -ffreestanding -O2 -Wall -Wextra -nostdinc \
-         -fno-builtin -fno-stack-protector -I.
+         -fno-builtin -fno-stack-protector -fno-pie -I.
 ASFLAGS = --32
 LDFLAGS = -m elf_i386
 
-OBJS = boot.o kernel.o serial.o string.o process.o memory.o
+OBJS = boot.o kernel.o serial.o string.o process.o memory.o memory_test.o
 
 all: kernel.elf
 
