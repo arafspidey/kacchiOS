@@ -82,6 +82,7 @@ void context_switch(uint32_t *old_esp, uint32_t new_esp);
 void schedule(void);
 void yield(void);
 void scheduler_start(void);
+void scheduler_set_null_process(int pid);   /* pid that runs when nothing is READY */
 int scheduler_get_ready_count(void);
 
 /* ============================================================================

@@ -26,8 +26,10 @@ CFLAGS = -m32 -ffreestanding -fno-pie -O2 -Wall -Wextra -nostdinc \
 ASFLAGS = --32
 LDFLAGS = -m elf_i386
 
-HEADERS = types.h io.h serial.h string.h memory.h process.h scheduler.h
-OBJS    = boot.o context_switch.o kernel.o serial.o string.o process.o memory.o scheduler.o
+HEADERS = types.h io.h serial.h string.h memory.h process.h scheduler.h \
+          interrupts.h timer.h
+OBJS    = boot.o context_switch.o kernel.o serial.o string.o process.o memory.o \
+          memory_test.o scheduler.o interrupts.o isr.o timer.o
 
 HOST_TEST_BIN = tests/test_scheduler
 ifeq ($(OS),Windows_NT)

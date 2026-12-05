@@ -21,13 +21,16 @@ static uint32_t mock_switch_count = 0;
 static uint32_t *mock_last_old_esp = NULL;
 static uint32_t mock_last_new_esp = 0;
 
-int alloc_stack(void) {
-    return 0x200000 + (mock_stack_slot++ * 0x1000);
+void *stack_alloc(int32_t pid, size_t bytes) {
+    (void)pid;
+    (void)bytes;
+    return (void *)(unsigned long)(0x200000 + (mock_stack_slot++ * 0x1000));
 }
 
-void free_stack(int stack_base) {
-    (void)stack_base;
+size_t mem_reclaim_process(int32_t pid) {
+    (void)pid;
     mock_free_count++;
+    return 1;
 }
 
 void serial_init(void) {}

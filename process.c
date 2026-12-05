@@ -54,9 +54,12 @@ int create_proc(char *name, void (*entry)(void)) {
         return -1;
     }
 
-    if (!(procTable[id].stack_base = alloc_stack())) {
-        return -1; // 0 = no stack allocated
+    /* Stack comes from the memory manager and is owned by this pid.
+     * Its size must match what the scheduler uses to build the first frame. */
+    if (!(procTable[id].stack_base = stack_alloc(id, DEFAULT_STACK_SIZE))) {
+        return -1; // NULL = out of memory
     }
+    procTable[id].esp = 0; // scheduler builds the first stack frame on first run
 
     strcpy(procTable[id].name, name);
     procTable[id].pid = id;
@@ -92,10 +95,28 @@ int set_state(int pid, int state) {
 int terminate_process(int pid) {
     if (!valid_pid(pid)) return -1;
     if (procTable[pid].state == TERMINATED) return -1;
-    free_stack(procTable[pid].stack_base);
+    if (procTable[pid].state == READY) dequeue(pid); // must never be picked again
+    mem_reclaim_process(pid); // frees its stack AND any heap blocks it still owns
     procTable[pid].stack_base = 0;
     msgq_reset(pid);
     return set_state(pid, TERMINATED);
+}
+
+/*
+ * Register the code that kmain() is already running (on the boot stack) as
+ * the null process. It takes pid 0, so create_proc() never uses slot 0.
+ * Returns 0 on success, -1 if slot 0 is already in use.
+ */
+int create_null_proc(void) {
+    if (procTable[0].state != TERMINATED) return -1;
+    strcpy(procTable[0].name, "null");
+    procTable[0].pid = 0;
+    procTable[0].state = CURRENT;
+    procTable[0].entry = NULL;
+    procTable[0].stack_base = NULL; // uses the boot stack from boot.S
+    procTable[0].esp = 0;
+    msgq_reset(0);
+    return 0;
 }
 
 int get_current(void) {

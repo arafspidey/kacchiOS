@@ -4,7 +4,27 @@
 #include "serial.h"
 #include "string.h"
 
+#ifndef SCHEDULER_HOST_TEST
+#include "interrupts.h"
+#endif
+
 extern struct pcb procTable[NPROC];
+
+/* ============================================================================
+ * [Member 5] Critical sections  (Shuvo Dip)
+ *
+ * schedule() can be entered from a process (yield, blocking) AND from the
+ * timer interrupt. Interrupts are switched off while the ready queue and the
+ * PCBs are being changed, so the timer can never interrupt a half-finished
+ * switch. Host unit tests have no interrupts, so there it does nothing.
+ * ============================================================================ */
+#ifdef SCHEDULER_HOST_TEST
+static uint32_t sched_lock(void) { return 0; }
+static void sched_unlock(uint32_t flags) { (void)flags; }
+#else
+static uint32_t sched_lock(void) { return irq_disable(); }
+static void sched_unlock(uint32_t flags) { irq_restore(flags); }
+#endif
 
 /* ============================================================================
  * Internal Metadata & Ready Queue State
@@ -29,6 +49,7 @@ static struct sched_meta meta[NPROC];
 static int ready_queue[NPROC];
 static int ready_count = 0;
 static int current_pid = -1;
+static int null_pid = -1;      /* idle process: runs only when nobody else is READY */
 
 /* Configurable global scheduler parameters */
 static uint32_t global_quantum = TIME_QUANTUM;
@@ -86,6 +107,11 @@ static void prune_ready_queue(void) {
 #ifndef SCHEDULER_HOST_TEST
 /* Entry wrapper for newly scheduled processes */
 static void proc_trampoline(void) {
+    /* A new process arrives here from context_switch() inside schedule(),
+     * where interrupts were off. Switch them on, otherwise the timer could
+     * never pre-empt this process. */
+    __asm__ volatile ("sti");
+
     int pid = current_pid;
     if (pid < 0) {
         pid = get_current();
@@ -95,11 +121,15 @@ static void proc_trampoline(void) {
         procTable[pid].entry();
     }
 
+    /* The process function returned: the process is finished. Interrupts
+     * stay off from here on, so nothing can run on (or reuse) this stack
+     * between freeing it and switching away in schedule(). */
+    __asm__ volatile ("cli");
     if (valid_pid(pid)) {
         terminate_process(pid);
     }
 
-    schedule();
+    schedule();                         /* never returns: prev is TERMINATED */
 
     for (;;) {
         __asm__ volatile ("cli; hlt");
@@ -164,6 +194,7 @@ static void print_padded_uint(uint32_t val, size_t width) {
 void scheduler_init(void) {
     ready_count = 0;
     current_pid = -1;
+    null_pid = -1;
     total_ticks = 0;
     context_switches = 0;
 
@@ -265,7 +296,15 @@ void scheduler_init_stack(int pid, uint32_t stack_size) {
 #endif
 }
 
+void scheduler_set_null_process(int pid) {
+    if (valid_pid(pid)) {
+        null_pid = pid;
+        current_pid = pid;              /* kmain is already running as this process */
+    }
+}
+
 void schedule(void) {
+    uint32_t flags = sched_lock();
     prune_ready_queue();
 
     int prev = current_pid;
@@ -286,19 +325,28 @@ void schedule(void) {
         }
     }
 
-    /* Select highest effective priority; strict '>' preserves FIFO Round Robin */
+    /* Select highest effective priority; strict '>' preserves FIFO Round Robin.
+     * The null process is skipped: it only runs when nothing else is READY. */
     int next = -1;
     int best_prio = PRIORITY_MIN - 1;
     for (int i = 0; i < ready_count; i++) {
         int candidate = ready_queue[i];
+        if (candidate == null_pid) {
+            continue;
+        }
         if (meta[candidate].effective_priority > best_prio) {
             best_prio = meta[candidate].effective_priority;
             next = candidate;
         }
     }
 
+    if (next == -1 && null_pid != -1 && meta[null_pid].in_queue) {
+        next = null_pid;                /* nothing else to do: go idle */
+    }
+
     if (next == -1) {
         current_pid = -1;
+        sched_unlock(flags);
         return;
     }
 
@@ -311,6 +359,7 @@ void schedule(void) {
     meta[next].times_scheduled++;
 
     if (next == prev) {
+        sched_unlock(flags);
         return;
     }
 
@@ -326,6 +375,8 @@ void schedule(void) {
     }
 
     context_switch(old_esp, procTable[next].esp);
+    /* --- `prev` continues here when it is scheduled again --- */
+    sched_unlock(flags);
 }
 
 void yield(void) {
@@ -449,6 +500,9 @@ void scheduler_apply_aging(void) {
 
     for (int i = 0; i < ready_count; i++) {
         int pid = ready_queue[i];
+        if (pid == null_pid) {
+            continue;                   /* idle process never ages */
+        }
         meta[pid].wait_ticks++;
 
         if (meta[pid].wait_ticks >= aging_threshold) {
@@ -472,6 +526,13 @@ int scheduler_tick(void) {
     int pid = current_pid;
     if (pid == -1) {
         pid = get_current();
+    }
+
+    /* Idle but work is waiting (e.g. a process was just created): switch now
+     * instead of letting the null process use up a whole quantum. */
+    if (pid != -1 && pid == null_pid && ready_count > 0) {
+        schedule();
+        return 1;
     }
 
     if (pid != -1 && valid_pid(pid) && procTable[pid].state == CURRENT) {
