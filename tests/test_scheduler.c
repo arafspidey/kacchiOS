@@ -15,7 +15,8 @@ extern struct pcb procTable[NPROC];
  * Minimal Mocks for Kernel Subsystems (Memory, Serial, Context Switch)
  * ============================================================================ */
 
-static int mock_stack_slot = 1;
+static uint8_t mock_stacks[32][64];
+static int mock_stack_slot = 0;
 static int mock_free_count = 0;
 static uint32_t mock_switch_count = 0;
 static uint32_t *mock_last_old_esp = NULL;
@@ -24,7 +25,7 @@ static uint32_t mock_last_new_esp = 0;
 void *stack_alloc(int32_t pid, size_t bytes) {
     (void)pid;
     (void)bytes;
-    return (void *)(unsigned long)(0x200000 + (mock_stack_slot++ * 0x1000));
+    return &mock_stacks[(mock_stack_slot++) % 32][0];
 }
 
 size_t mem_reclaim_process(int32_t pid) {
@@ -88,7 +89,7 @@ static void reset_test_env(void) {
         procTable[i].msg_tail = 0;
         procTable[i].msg_count = 0;
     }
-    mock_stack_slot = 1;
+    mock_stack_slot = 0;
     mock_free_count = 0;
     mock_switch_count = 0;
     mock_last_old_esp = NULL;

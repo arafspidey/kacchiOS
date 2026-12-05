@@ -3,3 +3,5 @@ kernel.elf
 dist/
 tests/test_scheduler
 tests/test_scheduler.exe
+tests/test_memory
+tests/test_memory.exe
