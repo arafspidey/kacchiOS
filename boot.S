@@ -24,6 +24,7 @@ start:
     mov $__bss_end, %ecx
     sub %edi, %ecx
     xor %al, %al
+    cld                             /* clear direction flag */
     rep stosb
     
     call kmain                      /* jump to C kernel */
