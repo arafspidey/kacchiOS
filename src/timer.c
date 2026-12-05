@@ -32,7 +32,13 @@ uint32_t timer_ticks(void) {
 void timer_wait(uint32_t n) {
     uint32_t start = ticks;
     while (ticks - start < n) {
-        __asm__ volatile ("pause");
+        uint32_t flags;
+        __asm__ volatile ("pushfl\n\tpopl %0" : "=r"(flags) : : "memory");
+        if (flags & 0x200u) {
+            __asm__ volatile ("hlt");
+        } else {
+            __asm__ volatile ("pause");
+        }
     }
 }
 

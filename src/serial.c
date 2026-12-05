@@ -54,7 +54,19 @@ static int serial_received(void) {
     return inb(COM1 + 5) & 0x01;
 }
 
+static inline void cpu_idle_wait(void) {
+    uint32_t flags;
+    __asm__ volatile ("pushfl\n\tpopl %0" : "=r"(flags) : : "memory");
+    if (flags & 0x200u) {
+        __asm__ volatile ("hlt");
+    } else {
+        __asm__ volatile ("pause");
+    }
+}
+
 char serial_getc(void) {
-    while (!serial_received());
+    while (!serial_received()) {
+        cpu_idle_wait();
+    }
     return inb(COM1);
 }
