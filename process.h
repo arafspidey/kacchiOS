@@ -36,6 +36,7 @@ int get_state(int pid);
 int terminate_process(int pid);
 int set_state(int pid, int state);
 int get_current(void);
+int create_null_proc(void);     /* kmain becomes pid 0 (null process) */
 
 /* BLOCKED state support */
 int block_process(int pid);

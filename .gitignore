@@ -1,0 +1,5 @@
+*.o
+kernel.elf
+dist/
+tests/test_scheduler
+tests/test_scheduler.exe
