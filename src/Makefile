@@ -38,12 +38,15 @@ DIST_DIR  = ../dist
 
 HOST_TEST_BIN     = $(TESTS_DIR)/test_scheduler
 HOST_MEM_TEST_BIN = $(TESTS_DIR)/test_memory
+HOST_BENCH_BIN    = $(TESTS_DIR)/testbench
 ifeq ($(OS),Windows_NT)
   RUN_HOST_TEST = ..\tests\test_scheduler.exe
   RUN_MEM_TEST  = ..\tests\test_memory.exe
+  RUN_BENCH     = ..\tests\testbench.exe
 else
   RUN_HOST_TEST = $(HOST_TEST_BIN)
   RUN_MEM_TEST  = $(HOST_MEM_TEST_BIN)
+  RUN_BENCH     = $(HOST_BENCH_BIN)
 endif
 
 all: kernel.elf
@@ -80,7 +83,12 @@ test-memory: memory.c memory.h memory_test.c $(TESTS_DIR)/host_runner.c serial.h
 	$(HOST_CC) -O2 -Wall -Wextra -Werror -fno-builtin -I. -DMEMORY_HOST_TEST memory.c memory_test.c $(TESTS_DIR)/host_runner.c -o $(HOST_MEM_TEST_BIN)
 	$(RUN_MEM_TEST)
 
-test: test-scheduler test-memory
+testbench: $(TESTS_DIR)/testbench.c memory.c memory.h memory_test.c process.c process.h scheduler.c scheduler.h string.c string.h serial.h types.h
+	$(HOST_CC) -O2 -Wall -Wextra -Werror -fno-builtin -I. -DMEMORY_HOST_TEST -DSCHEDULER_HOST_TEST $(SCHED_DEFS) \
+		$(TESTS_DIR)/testbench.c memory.c memory_test.c process.c scheduler.c string.c -o $(HOST_BENCH_BIN)
+	$(RUN_BENCH)
+
+test: test-scheduler test-memory testbench
 
 package:
 	$(PYTHON) -c "import os, shutil, zipfile; \
@@ -107,9 +115,9 @@ print('Created package:', zip_path)"
 
 clean:
 ifeq ($(OS),Windows_NT)
-	$(PYTHON) -c "import os, shutil, glob; [os.remove(f) for p in ('*.o','kernel.elf','$(TESTS_DIR)/*.o','$(HOST_TEST_BIN)','$(HOST_TEST_BIN).exe','$(HOST_MEM_TEST_BIN)','$(HOST_MEM_TEST_BIN).exe') for f in glob.glob(p) if os.path.exists(f)]; shutil.rmtree('$(DIST_DIR)', ignore_errors=True)"
+	$(PYTHON) -c "import os, shutil, glob; [os.remove(f) for p in ('*.o','kernel.elf','$(TESTS_DIR)/*.o','$(HOST_TEST_BIN)','$(HOST_TEST_BIN).exe','$(HOST_MEM_TEST_BIN)','$(HOST_MEM_TEST_BIN).exe','$(HOST_BENCH_BIN)','$(HOST_BENCH_BIN).exe') for f in glob.glob(p) if os.path.exists(f)]; shutil.rmtree('$(DIST_DIR)', ignore_errors=True)"
 else
-	rm -f *.o kernel.elf $(TESTS_DIR)/*.o $(HOST_TEST_BIN) $(HOST_TEST_BIN).exe $(HOST_MEM_TEST_BIN) $(HOST_MEM_TEST_BIN).exe
+	rm -f *.o kernel.elf $(TESTS_DIR)/*.o $(HOST_TEST_BIN) $(HOST_TEST_BIN).exe $(HOST_MEM_TEST_BIN) $(HOST_MEM_TEST_BIN).exe $(HOST_BENCH_BIN) $(HOST_BENCH_BIN).exe
 	rm -rf $(DIST_DIR)
 endif
 
@@ -119,7 +127,8 @@ help:
 	@echo "  run            Boot kernel.elf in QEMU (serial stdio)"
 	@echo "  run-vga        Boot kernel.elf in QEMU with VGA window"
 	@echo "  debug          Boot kernel.elf in QEMU waiting for GDB on :1234"
-	@echo "  test           Run all host unit tests (scheduler + memory)"
+	@echo "  test           Run all host unit tests (scheduler + memory + testbench)"
+	@echo "  testbench      Build and run unified full-OS testbench (10 suites)"
 	@echo "  test-scheduler Build and run host unit tests for scheduler & aging"
 	@echo "  test-memory    Build and run host self-tests for memory manager"
 	@echo "  package        Stage src/, docs/, video/ into $(DIST_DIR)/$(PACKAGE_NAME).zip"
@@ -129,4 +138,4 @@ help:
 	@echo "  TIME_QUANTUM=$(TIME_QUANTUM)  AGING_ENABLED=$(AGING_ENABLED)  AGING_THRESHOLD=$(AGING_THRESHOLD)  AGING_BOOST=$(AGING_BOOST)"
 	@echo "  Example: make TIME_QUANTUM=8 AGING_THRESHOLD=4"
 
-.PHONY: all run run-vga debug test test-scheduler test-memory package clean help
+.PHONY: all run run-vga debug test testbench test-scheduler test-memory package clean help
